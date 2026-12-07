@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, signal } from '@angular/core';
+import { Component, HostListener, OnInit } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { MaterialModule } from './material.module';
 
@@ -9,7 +9,6 @@ import { MaterialModule } from './material.module';
   templateUrl: './app.html',
 })
 export class App implements OnInit {
-  protected readonly title = signal('Convertix');
   private installPrompt: BeforeInstallPromptEvent | null = null;
 
   ngOnInit(): void {
