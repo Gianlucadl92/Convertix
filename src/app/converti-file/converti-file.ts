@@ -1,7 +1,6 @@
 import { ChangeDetectorRef, Component } from '@angular/core';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MaterialModule } from '../material.module';
-import { MatSliderThumb } from '@angular/material/slider';
 import {
   convertArchive,
   convertAudio,
@@ -52,9 +51,10 @@ const ARCHIVE_SOURCE_FORMATS = ['ZIP', '7Z', 'RAR', 'TAR', 'GZ', 'TGZ'];
 const ARCHIVE_DESTINATION_FORMATS = ['ZIP', 'TAR.GZ'];
 const FONT_SOURCE_FORMATS = ['TTF', 'OTF', 'WOFF', 'WOFF2'];
 const FONT_DESTINATION_FORMATS = ['TTF', 'WOFF', 'WOFF2'];
+const IMAGE_ENCODING_QUALITY = 0.5;
 
 @Component({
-  imports: [MaterialModule, MatSliderThumb],
+  imports: [MaterialModule],
   selector: 'app-converti-file',
   styleUrl: './converti-file.css',
   templateUrl: './converti-file.html',
@@ -72,7 +72,6 @@ export class ConvertiFile {
   selectedDestinationFormat: string | null = null;
   queuedFiles: File[] = [];
   isDragging = false;
-  qualityPercentage = 50;
   private readonly convertedFiles = new Map<File, Blob>();
   private readonly pendingFiles = new Set<File>();
   private readonly conversionPromises = new Map<File, Promise<Blob>>();
@@ -89,15 +88,6 @@ export class ConvertiFile {
       this.selectedSourceCategory !== null &&
       this.selectedDestinationFormat !== null &&
       this.queuedFiles.length > 0
-    );
-  }
-
-  get showQualityControl(): boolean {
-    const usesImageQuality =
-      this.selectedDestinationFormat === 'JPG' || this.selectedDestinationFormat === 'WEBP';
-    return (
-      usesImageQuality &&
-      (this.selectedSourceCategory === 'Immagini' || this.selectedSourceCategory === 'Video')
     );
   }
 
@@ -148,12 +138,13 @@ export class ConvertiFile {
   }
 
   getOutputSize(file: File): number | null {
-    return this.convertedFiles.get(file)?.size ?? null;
+    return this.convertedFiles.get(file)?.size ??
+      (this.failedFiles.has(file) ? null : file.size);
   }
 
-  getSavedSize(file: File): number | null {
+  getSizeDifference(file: File): number | null {
     const outputSize = this.getOutputSize(file);
-    return outputSize === null ? null : Math.max(0, file.size - outputSize);
+    return outputSize === null ? null : outputSize - file.size;
   }
 
   getConversionStatus(file: File): string {
@@ -289,19 +280,6 @@ export class ConvertiFile {
         undefined,
         { duration: 3000, politeness: 'polite' },
       );
-    }
-  }
-
-  updateQualityPercentage(event: Event): void {
-    const target = event.target;
-    if (target instanceof HTMLInputElement && Number.isFinite(target.valueAsNumber)) {
-      if (target.valueAsNumber === this.qualityPercentage) {
-        return;
-      }
-      this.qualityPercentage = target.valueAsNumber;
-      this.clearConvertedFiles();
-      this.prepareQueuedFiles();
-      this.changeDetectorRef.markForCheck();
     }
   }
 
@@ -730,7 +708,7 @@ export class ConvertiFile {
       case 'Audio':
         return convertAudio(file);
       case 'Video':
-        return convertVideo(file, destinationFormat, this.qualityPercentage);
+        return convertVideo(file, destinationFormat);
       case 'Ebook':
         return convertDocument(file, sourceFormat, destinationFormat);
       case 'Archivi':
@@ -768,7 +746,7 @@ export class ConvertiFile {
       canvas.toBlob(
         (result) => (result ? resolve(result) : reject(new Error('errore durante la codifica'))),
         mimeType,
-        this.qualityPercentage / 100,
+        IMAGE_ENCODING_QUALITY,
       );
     });
     if (blob.type !== mimeType) {

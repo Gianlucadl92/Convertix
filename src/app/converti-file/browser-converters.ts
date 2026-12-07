@@ -489,7 +489,6 @@ export async function convertAudio(file: File): Promise<Blob> {
 export async function convertVideo(
   file: File,
   destinationFormat: string,
-  quality: number,
 ): Promise<Blob> {
   const video = document.createElement('video');
   const objectUrl = URL.createObjectURL(file);
@@ -518,7 +517,7 @@ export async function convertVideo(
         canvas.toBlob(
           (result) => (result ? resolve(result) : reject(new Error('errore durante la codifica'))),
           mimeType,
-          quality / 100,
+          0.5,
         );
       });
       if (blob.type !== mimeType) {
