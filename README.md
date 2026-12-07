@@ -162,7 +162,9 @@ npx ng generate --help
 ```text
 Convertix/
 ├── .github/workflows/ci.yml    # Node 24 CI: test and production build
+├── .github/workflows/deploy.yml # GitHub Pages deployment
 ├── public/
+│   ├── convertix-icon.svg      # PWA icon
 │   ├── manifest.webmanifest    # PWA metadata
 │   ├── sw.js                   # Service worker cache behavior
 │   └── favicon.ico
@@ -205,6 +207,19 @@ The GitHub Actions workflow runs on every push and pull request, and also suppor
 4. Run unit tests.
 5. Create the production build.
 6. Upload `dist/Convertix/browser/` as `convertix-production`.
+
+### Deploy to GitHub Pages
+
+The `Deploy to GitHub Pages` workflow publishes the application at `https://gianlucadl92.github.io/Convertix/` when a commit is pushed to `master`. It can also be started manually from the **Actions** tab.
+
+To enable deployment:
+
+1. Open the repository's **Settings → Pages**.
+2. Select **GitHub Actions** as the build and deployment source.
+3. Push a commit to `master`, or run **Deploy to GitHub Pages** from **Actions**.
+4. Open the URL shown by the completed deployment.
+
+The Pages build uses `/Convertix/` as its base path and copies `index.html` to `404.html` so Angular routes can load when opened directly. The PWA manifest and service worker also use paths relative to the deployed app directory.
 
 ### Troubleshooting
 
@@ -406,7 +421,9 @@ npx ng generate --help
 ```text
 Convertix/
 ├── .github/workflows/ci.yml    # CI Node 24: test e build produzione
+├── .github/workflows/deploy.yml # Pubblicazione GitHub Pages
 ├── public/
+│   ├── convertix-icon.svg      # Icona PWA
 │   ├── manifest.webmanifest    # Metadati PWA
 │   ├── sw.js                   # Comportamento cache del service worker
 │   └── favicon.ico
@@ -449,6 +466,19 @@ La GitHub Actions esegue il workflow ad ogni push e pull request e può essere a
 4. Esecuzione dei test.
 5. Creazione della build di produzione.
 6. Upload di `dist/Convertix/browser/` come `convertix-production`.
+
+### Pubblicazione su GitHub Pages
+
+Il workflow `Deploy to GitHub Pages` pubblica l'applicazione all'indirizzo `https://gianlucadl92.github.io/Convertix/` quando viene inviata una modifica al branch `master`. Può anche essere avviato manualmente dalla scheda **Actions**.
+
+Per abilitare la pubblicazione:
+
+1. Apri **Settings → Pages** nel repository.
+2. Seleziona **GitHub Actions** come sorgente di build e pubblicazione.
+3. Invia una modifica al branch `master` oppure avvia **Deploy to GitHub Pages** dalla scheda **Actions**.
+4. Apri l'URL mostrato al termine della pubblicazione.
+
+La build Pages usa `/Convertix/` come percorso base e copia `index.html` in `404.html` per consentire il caricamento diretto delle route Angular. Anche il manifest PWA e il service worker usano percorsi relativi alla directory dell'applicazione pubblicata.
 
 ### Risoluzione dei problemi
 

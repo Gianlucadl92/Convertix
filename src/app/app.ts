@@ -13,9 +13,11 @@ export class App implements OnInit {
 
   ngOnInit(): void {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
-        console.error('Unable to register the Convertix service worker.', error);
-      });
+      navigator.serviceWorker
+        .register(new URL('sw.js', document.baseURI))
+        .catch((error: unknown) => {
+          console.error('Unable to register the Convertix service worker.', error);
+        });
     }
   }
 

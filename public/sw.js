@@ -1,5 +1,7 @@
+const appRoot = new URL('./', self.location.href).href;
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open('convertix-shell-v1').then((cache) => cache.add('/')));
+  event.waitUntil(caches.open('convertix-shell-v1').then((cache) => cache.add(appRoot)));
   self.skipWaiting();
 });
 
@@ -21,6 +23,8 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((response) => response || caches.match('/')))
+      .catch(() =>
+        caches.match(event.request).then((response) => response || caches.match(appRoot)),
+      ),
   );
 });
