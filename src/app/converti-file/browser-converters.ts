@@ -248,7 +248,19 @@ async function readSpreadsheetRows(file: File, format: string): Promise<string[]
 
   const exceljs = (await import('exceljs')).default;
   const workbook = new exceljs.Workbook();
-  await workbook.xlsx.load(await file.arrayBuffer());
+  const fileData = await file.arrayBuffer();
+  try {
+    await workbook.xlsx.load(fileData);
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.includes('Unexpected xml node in parseOpen')) {
+      throw error;
+    }
+    const normalizedData = normalizeXlsxCoreProperties(fileData);
+    if (!normalizedData) {
+      throw error;
+    }
+    await workbook.xlsx.load(normalizedData);
+  }
   const worksheet = workbook.worksheets[0];
   if (!worksheet) {
     throw new Error('il file XLSX non contiene fogli di lavoro');
@@ -261,6 +273,68 @@ async function readSpreadsheetRows(file: File, format: string): Promise<string[]
     );
   });
   return rows;
+}
+
+function normalizeXlsxCoreProperties(data: ArrayBuffer): ArrayBuffer | undefined {
+  const entries = unzipSync(new Uint8Array(data));
+  const corePropertiesPath = 'docProps/core.xml';
+  const coreProperties = entries[corePropertiesPath];
+  if (!coreProperties) {
+    return undefined;
+  }
+
+  const prefixes: Record<string, string> = {
+    creator: 'dc',
+    title: 'dc',
+    subject: 'dc',
+    description: 'dc',
+    identifier: 'dc',
+    language: 'dc',
+    keywords: 'cp',
+    category: 'cp',
+    lastModifiedBy: 'cp',
+    lastPrinted: 'cp',
+    revision: 'cp',
+    version: 'cp',
+    contentStatus: 'cp',
+    contentType: 'cp',
+    created: 'dcterms',
+    modified: 'dcterms',
+  };
+  let xml = strFromU8(coreProperties);
+  const changedPrefixes = new Set<string>();
+  for (const [name, prefix] of Object.entries(prefixes)) {
+    const unprefixedTag = new RegExp(`(<\\/?)(?:${name})(?=[\\s>])`, 'g');
+    const normalizedXml = xml.replace(unprefixedTag, `$1${prefix}:${name}`);
+    if (normalizedXml !== xml) {
+      changedPrefixes.add(prefix);
+      xml = normalizedXml;
+    }
+  }
+  if (changedPrefixes.size === 0) {
+    return undefined;
+  }
+
+  const namespaceUris: Record<string, string> = {
+    cp: 'http://schemas.openxmlformats.org/package/2006/metadata/core-properties',
+    dc: 'http://purl.org/dc/elements/1.1/',
+    dcterms: 'http://purl.org/dc/terms/',
+  };
+  const rootTag = /<(?:(?:[A-Za-z_][\w.-]*):)?coreProperties\b[^>]*>/;
+  const match = xml.match(rootTag);
+  if (!match) {
+    return undefined;
+  }
+  const declarations = Array.from(changedPrefixes)
+    .filter((prefix) => !new RegExp(`\\bxmlns:${prefix}\\s*=`).test(match[0]))
+    .map((prefix) => ` xmlns:${prefix}="${namespaceUris[prefix]}"`)
+    .join('');
+  if (declarations) {
+    xml = xml.replace(rootTag, `${match[0].slice(0, -1)}${declarations}>`);
+  }
+
+  entries[corePropertiesPath] = strToU8(xml);
+  return new Uint8Array(zipSync(entries)).buffer;
 }
 
 function spreadsheetCellToText(value: unknown): string {

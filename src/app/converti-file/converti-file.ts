@@ -91,29 +91,6 @@ export class ConvertiFile {
     );
   }
 
-  get conversionHint(): string {
-    switch (this.selectedSourceCategory) {
-      case 'Documenti':
-        return 'I PDF scansiti non includono testo estraibile; DOCX e PDF vengono convertiti mantenendo il contenuto, non tutta la formattazione. PNG.ZIP esporta tutte le pagine del PDF come immagini.';
-      case 'Fogli di calcolo':
-        return 'La conversione considera il primo foglio e i valori delle celle; formule, grafici e formattazione non vengono mantenuti.';
-      case 'Dati':
-        return 'CSV e TSV devono contenere intestazioni; YAML viene interpretato come dati strutturati.';
-      case 'Audio':
-        return 'L’uscita WAV è PCM non compresso. Sono proposti solo i codec audio dichiarati dal browser.';
-      case 'Video':
-        return 'JPG, PNG e WEBP estraggono il primo fotogramma. WEBM/MP4 registra il video in tempo reale se supportato.';
-      case 'Ebook':
-        return 'È supportato EPUB; le conversioni in testo, HTML, Markdown e PDF preservano il contenuto, non l’impaginazione originale.';
-      case 'Archivi':
-        return 'Gli archivi vengono ricomposti in ZIP o TAR.GZ. Le dimensioni di estrazione sono limitate per proteggere il browser.';
-      case 'Font':
-        return 'La conversione preserva i glifi supportati; OTF può essere convertito in TTF, WOFF o WOFF2.';
-      default:
-        return '';
-    }
-  }
-
   get totalQueuedSize(): number {
     return this.queuedFiles.reduce((total, file) => total + file.size, 0);
   }
