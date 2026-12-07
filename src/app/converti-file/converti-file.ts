@@ -115,8 +115,11 @@ export class ConvertiFile {
   }
 
   getOutputSize(file: File): number | null {
-    return this.convertedFiles.get(file)?.size ??
-      (this.failedFiles.has(file) ? null : file.size);
+    const convertedFile = this.convertedFiles.get(file);
+    if (convertedFile) {
+      return convertedFile.size;
+    }
+    return this.failedFiles.has(file) || this.selectedDestinationFormat ? null : file.size;
   }
 
   getSizeDifference(file: File): number | null {
@@ -238,9 +241,13 @@ export class ConvertiFile {
       return;
     }
 
+    const generation = this.conversionGeneration;
     let convertedCount = 0;
     for (const file of [...this.queuedFiles]) {
-      if (await this.convertQueuedFile(file, destinationFormat)) {
+      if (!this.isCurrentConversion(file, sourceCategory, destinationFormat, generation)) {
+        break;
+      }
+      if (await this.convertQueuedFile(file, sourceCategory, destinationFormat, generation)) {
         convertedCount++;
         const fileIndex = this.queuedFiles.indexOf(file);
         if (fileIndex >= 0) {
@@ -265,15 +272,19 @@ export class ConvertiFile {
       return `${size} B`;
     }
 
-    const units = ['KB', 'MB', 'GB', 'TB'];
-    let value = size / 1024;
+    const units = ['KiB', 'MiB', 'GiB', 'TiB', 'PiB', 'EiB', 'ZiB', 'YiB'];
+    let value = size;
     let unitIndex = 0;
-    while (value >= 1024 && unitIndex < units.length - 1) {
+    while (value >= 1024 && unitIndex < units.length) {
       value /= 1024;
       unitIndex++;
     }
 
-    return `${new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 }).format(value)} ${units[unitIndex]}`;
+    const readableSize = new Intl.NumberFormat('it-IT', {
+      maximumFractionDigits: 1,
+    }).format(value);
+    const exactBytes = new Intl.NumberFormat('it-IT').format(size);
+    return `${readableSize} ${units[unitIndex - 1]} (${exactBytes} B)`;
   }
 
   onFileSelected(event: Event): void {
@@ -608,45 +619,35 @@ export class ConvertiFile {
     }
   }
 
-  private async prepareAndWaitForFile(file: File): Promise<Blob> {
-    const sourceCategory = this.selectedSourceCategory;
-    const destinationFormat = this.selectedDestinationFormat;
-    if (!sourceCategory || !destinationFormat) {
-      throw new Error('seleziona un formato di destinazione');
-    }
-    if (sourceCategory === 'Video' && ['WEBM', 'MP4'].includes(destinationFormat)) {
-      return this.convertFile(file, sourceCategory, destinationFormat);
-    }
-
-    this.prepareQueuedFiles([file]);
-    const conversionPromise = this.conversionPromises.get(file);
-    if (conversionPromise) {
-      return conversionPromise;
-    }
-    const convertedFile = this.convertedFiles.get(file);
-    if (convertedFile) {
-      return convertedFile;
-    }
-    throw new Error('conversione non disponibile');
-  }
-
   private async convertQueuedFile(
     file: File,
+    sourceCategory: (typeof FILE_CATEGORIES)[number],
     destinationFormat: string,
+    generation: number,
   ): Promise<boolean> {
+    if (!this.isCurrentConversion(file, sourceCategory, destinationFormat, generation)) {
+      return false;
+    }
+
     try {
       let blob = this.convertedFiles.get(file);
       if (!blob) {
         const conversionPromise = this.conversionPromises.get(file);
         blob = conversionPromise
           ? await conversionPromise
-          : await this.prepareAndWaitForFile(file);
+          : await this.convertFile(file, sourceCategory, destinationFormat);
+      }
+      if (!this.isCurrentConversion(file, sourceCategory, destinationFormat, generation)) {
+        return false;
       }
       this.downloadConvertedFile(file, destinationFormat, blob);
       this.convertedFiles.set(file, blob);
       this.changeDetectorRef.markForCheck();
       return true;
     } catch (error) {
+      if (!this.isCurrentConversion(file, sourceCategory, destinationFormat, generation)) {
+        return false;
+      }
       const reason = error instanceof Error ? error.message : 'errore non specificato';
       this.snackBar.open(
         `Impossibile convertire "${file.name}": ${reason}`,
@@ -657,6 +658,18 @@ export class ConvertiFile {
     }
   }
 
+  private isCurrentConversion(
+    file: File,
+    sourceCategory: (typeof FILE_CATEGORIES)[number],
+    destinationFormat: string,
+    generation: number,
+  ): boolean {
+    return generation === this.conversionGeneration &&
+      this.selectedSourceCategory === sourceCategory &&
+      this.selectedDestinationFormat === destinationFormat &&
+      this.queuedFiles.includes(file);
+  }
+
   private async convertFile(
     file: File,
     category: (typeof FILE_CATEGORIES)[number],
@@ -665,6 +678,9 @@ export class ConvertiFile {
     const sourceFormat = this.getFileFormat(file);
     if (!sourceFormat) {
       throw new Error('estensione del file non riconosciuta');
+    }
+    if (!this.canConvert(category, sourceFormat, destinationFormat)) {
+      throw new Error(`conversione da ${sourceFormat} a ${destinationFormat} non supportata`);
     }
 
     switch (category) {
